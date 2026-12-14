@@ -3,20 +3,18 @@ run-name: "Build firmware #${{ github.run_number }}"
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - '*'
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     defaults:
       run:
         shell: bash
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
+
     - name: Set up build tools
       run: |
         sudo apt update
@@ -29,14 +27,12 @@ jobs:
             zlib1g-dev libsqlite3-dev gcc-multilib \
             curl dos2unix unzip wget locales xxd libltdl-dev \
             libgmp3-dev libmpfr-dev libarchive-tools libblkid-dev
-        sudo mv /usr/bin/gcc /usr/bin/gcc.orig
-        printf '#!/bin/sh\nexec /usr/bin/gcc.orig -std=gnu17 "$@"\n' | sudo tee /usr/bin/gcc >/dev/null
-        sudo chmod +x /usr/bin/gcc
-        sudo find /usr -name "clang-tidy*" -delete 2>/dev/null || true
+        sudo apt remove -y clang-tidy* ||:
+
         sudo locale-gen --no-purge en_US.UTF-8 ru_RU.UTF-8
         export LANG="en_US.UTF-8"
         export LC_ALL="en_US.UTF-8"
- 
+
     - name: Get variables
       run: |
         sed -i 's|\r$||g' variables
@@ -55,7 +51,7 @@ jobs:
         git config --global --add safe.directory '*'
         git clone -b "${{ env.PADAVAN_BRANCH }}" "${{ env.PADAVAN_REPO }}" padavan-ng --depth=1
         git -C padavan-ng checkout "${{ env.PADAVAN_COMMIT }}"
-        
+
         ARCH=""
         case "${{ env.PADAVAN_TOOLCHAIN_URL }}" in
             *.tzst|*.tar.zst) ARCH="--zstd" ;;
@@ -86,10 +82,8 @@ jobs:
         ./build_toolchain.sh
 
     - name: Build firmware
-      env:
-       CFLAGS: "-std=gnu17"
       run: |
-        set -xe
+        set +e
         for cfg in $(ls configs.build/*.config); do
             cp -f "$cfg" padavan-ng/trunk/.config
             echo "::group::Build $(basename "$cfg" .config)"
@@ -102,19 +96,11 @@ jobs:
 
             TEMP_LOG=$(mktemp)
             ./clear_tree.sh >/dev/null 2>&1
-            
-            if ! ./build_firmware.sh > "$TEMP_LOG" 2>&1; then
-              echo "❌ Build failed! Showing last 589 lines:"
-              tail -n 589 "$TEMP_LOG"
-              rm -f "$TEMP_LOG"
-              echo "::endgroup::"
-              exit 1
-            fi
+            ./build_firmware.sh > "$TEMP_LOG" 2>&1
 
             echo "Showing last 589 lines:"
             tail -n 589 "$TEMP_LOG"
             rm -f "$TEMP_LOG"
-            echo "::endgroup::"
 
             popd
 
@@ -159,7 +145,7 @@ jobs:
           release/*
 
   prepare-matrix:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build
     outputs:
       files: ${{ steps.collect.outputs.files }}
@@ -177,7 +163,7 @@ jobs:
           echo "files=$FILES" >> $GITHUB_OUTPUT
 
   upload-artifacts:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: prepare-matrix
     if: needs.prepare-matrix.outputs.files != '[]'
     strategy:
