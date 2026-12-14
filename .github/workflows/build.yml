@@ -97,11 +97,19 @@ jobs:
 
             TEMP_LOG=$(mktemp)
             ./clear_tree.sh >/dev/null 2>&1
-            ./build_firmware.sh > "$TEMP_LOG" 2>&1
+            
+            if ! ./build_firmware.sh > "$TEMP_LOG" 2>&1; then
+              echo "❌ Build failed! Showing last 589 lines:"
+              tail -n 589 "$TEMP_LOG"
+              rm -f "$TEMP_LOG"
+              echo "::endgroup::"
+              exit 1
+            fi
 
             echo "Showing last 589 lines:"
             tail -n 589 "$TEMP_LOG"
             rm -f "$TEMP_LOG"
+            echo "::endgroup::"
 
             popd
 
