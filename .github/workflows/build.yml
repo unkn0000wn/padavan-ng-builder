@@ -7,6 +7,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     defaults:
       run:
         shell: bash
@@ -35,7 +36,12 @@ jobs:
     - name: Get variables
       run: |
         sed -i 's|\r$||g' variables
-        grep -hE '^\s*PADAVAN_[A-Z0-9_]+=' variables >> "$GITHUB_ENV"
+        . variables
+        if declare -p PADAVAN_THEMES &>/dev/null && [[ "$(declare -p PADAVAN_THEMES)" == declare\ -a* ]]; then
+          PADAVAN_THEMES="${PADAVAN_THEMES[*]}"
+          echo "PADAVAN_THEMES=${PADAVAN_THEMES}" >> "$GITHUB_ENV"
+        fi
+        grep -hE '^\s*PADAVAN_[A-Z0-9_]+=' variables | grep -v '^PADAVAN_THEMES=' >> "$GITHUB_ENV"
 
     - name: Download sources and toolchain
       run: |
@@ -49,6 +55,18 @@ jobs:
             *.txz|*.tar.xz) ARCH="--xz" ;;
         esac
         wget -qO- "${{ env.PADAVAN_TOOLCHAIN_URL }}" | tar -C padavan-ng $ARCH -xf - || :
+
+    - name: Install themes
+      run: |
+        if [[ -n $PADAVAN_THEMES ]]; then
+          git clone --depth 1 -b "$PADAVAN_THEMES_BRANCH" "$PADAVAN_THEMES_REPO" themes
+          cp -r themes/common-theme themes/jquery.js padavan-ng/trunk/user/www/n56u_ribbon_fixed
+
+          for theme in $PADAVAN_THEMES; do
+            echo "Installing $theme theme"
+            cp -r "themes/$theme-theme" padavan-ng/trunk/user/www/n56u_ribbon_fixed
+          done
+        fi
 
     - name: Run custom pre-build script
       run: '[[ -f pre-build.sh ]] && . pre-build.sh || :'
@@ -75,6 +93,11 @@ jobs:
             (
                 TEMP_LOG=$(mktemp)
                 ./clear_tree.sh >/dev/null 2>&1
+
+                # in workflow unable distclean uclibc-ng 1.0.60, bug ?
+                libc_dir=$(make -sC libc print-SRC_NAME)
+                [ -d "libc/$libc_dir" ] && rm -rf "libc/$libc_dir"
+
                 ./build_firmware.sh > "$TEMP_LOG" 2>&1
 
                 echo "Showing last 589 lines:"
