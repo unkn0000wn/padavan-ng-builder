@@ -15,6 +15,19 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
+    - name: Cache APT archives
+      uses: actions/cache@v4
+      with:
+        path: ~/apt-cache/archives
+        key: ${{ runner.os }}-apt-${{ hashFiles('apt-packages.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-apt-
+
+    - name: Configure APT cache
+      run: |
+        mkdir -p "$HOME/apt-cache/archives/partial"
+        echo "Dir::Cache \"$HOME/apt-cache\";" | sudo tee /etc/apt/apt.conf.d/01cache
+    
     - name: Set up build tools
       run: |
         sudo apt update
