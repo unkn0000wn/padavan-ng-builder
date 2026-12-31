@@ -15,18 +15,16 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
-    - name: Cache APT archives
-      uses: actions/cache@v4
+    - name: Install and cache APT packages
+      uses: awalsh128/cache-apt-pkgs-action@v2.0.0
       with:
-        path: ~/apt-cache/archives
-        key: ${{ runner.os }}-apt-${{ hashFiles('apt-packages.txt') }}
-        restore-keys: |
-          ${{ runner.os }}-apt-
-
-    - name: Configure APT cache
-      run: |
-        mkdir -p "$HOME/apt-cache/archives/partial"
-        echo "Dir::Cache \"$HOME/apt-cache\";" | sudo tee /etc/apt/apt.conf.d/01cache
+        packages: >-
+          autoconf automake autopoint cmake bison build-essential flex gawk
+          gettext git gperf libtool libtool-bin pkg-config fakeroot kmod cpio
+          doxygen texinfo help2man libncurses5-dev zlib1g-dev libsqlite3-dev
+          gcc-multilib curl dos2unix unzip wget locales xxd libltdl-dev
+          libgmp3-dev libmpfr-dev libarchive-tools libblkid-dev
+        version: 1.0
     
     - name: Set up build tools
       run: |
